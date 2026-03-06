@@ -18,7 +18,11 @@ const notificationSchema = new mongoose.Schema({
             'system_announcement',
             'institution_created',
             'institution_approved',
-            'institution_rejected'
+            'institution_rejected',
+            'admin_invite',
+            'faculty_invite',
+            'role_changed',
+            'institution_onboarding_step'
         ],
         required: true
     },

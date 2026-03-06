@@ -7,6 +7,18 @@ const institutionSchema = new mongoose.Schema({
         required: true,
         trim: true
     },
+    code: {
+        type: String,
+        unique: true,
+        sparse: true,
+        uppercase: true,
+        trim: true
+    },
+    type: {
+        type: String,
+        enum: ['university', 'college', 'school', 'coaching', 'other'],
+        default: 'other'
+    },
     createdBy: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
@@ -17,6 +29,10 @@ const institutionSchema = new mongoose.Schema({
         unique: true,
         default: () => `FAC-${nanoid(10).toUpperCase()}`
     },
+    adminIds: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User'
+    }],
     facultyIds: [{
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User'
@@ -60,7 +76,17 @@ const institutionSchema = new mongoose.Schema({
     status: {
         type: String,
         enum: ['pending', 'approved', 'rejected'],
-        default: 'approved'
+        default: 'pending'
+    },
+    verificationDetails: {
+        documents: [{ type: String }],
+        notes: { type: String, default: '' },
+        reviewedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'User',
+            default: null
+        },
+        reviewedAt: { type: Date, default: null }
     }
 }, {
     timestamps: true

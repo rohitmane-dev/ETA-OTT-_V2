@@ -16,7 +16,7 @@ const userSchema = new mongoose.Schema({
     },
     role: {
         type: String,
-        enum: ['student', 'faculty', 'admin'],
+        enum: ['student', 'faculty', 'admin', 'institute_admin', 'super_admin'],
         required: true,
         default: 'student'
     },
@@ -73,6 +73,15 @@ const userSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Institution'
     }],
+    managedInstitutionIds: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Institution'
+    }],
+    invitedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null
+    },
     branchIds: [{
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Branch'

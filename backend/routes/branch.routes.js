@@ -1,7 +1,8 @@
 import express from 'express';
 import QRCode from 'qrcode';
 import { authenticate, attachUser } from '../middleware/auth.middleware.js';
-import { requireFaculty, requireStudent } from '../middleware/role.middleware.js';
+import { requireFaculty, requireStudent, requireInstituteAdminOrSuperAdmin } from '../middleware/role.middleware.js';
+import { requireBranchOwnership } from '../middleware/institution.middleware.js';
 import Branch from '../models/Branch.model.js';
 import Institution from '../models/Institution.model.js';
 import User from '../models/User.model.js';
@@ -10,8 +11,8 @@ import { runNeo4jQuery } from '../config/neo4j.config.js';
 
 const router = express.Router();
 
-// Create branch (Faculty only)
-router.post('/', authenticate, attachUser, requireFaculty, async (req, res) => {
+// Create branch (Institute Admin only)
+router.post('/', authenticate, attachUser, requireInstituteAdminOrSuperAdmin, async (req, res) => {
     try {
         const { institutionId, name, description } = req.body;
 
@@ -24,10 +25,11 @@ router.post('/', authenticate, attachUser, requireFaculty, async (req, res) => {
             });
         }
 
-        if (!institution.facultyIds.includes(req.dbUser._id)) {
+        if (!institution.adminIds?.some(id => id.toString() === req.dbUser._id.toString())
+            && !['admin', 'super_admin'].includes(req.dbUser.role)) {
             return res.status(403).json({
                 success: false,
-                message: 'You are not a member of this institution'
+                message: 'Only the institute admin can create branches'
             });
         }
 
@@ -35,7 +37,8 @@ router.post('/', authenticate, attachUser, requireFaculty, async (req, res) => {
         const branch = await Branch.create({
             institutionId,
             name,
-            description
+            description,
+            createdBy: req.dbUser._id
         });
 
         // Generate QR code
@@ -189,27 +192,12 @@ router.get('/:id', authenticate, attachUser, async (req, res) => {
     }
 });
 
-// Update branch
-router.put('/:id', authenticate, attachUser, requireFaculty, async (req, res) => {
+// Update branch (Institute Admin only)
+router.put('/:id', authenticate, attachUser, requireInstituteAdminOrSuperAdmin, requireBranchOwnership, async (req, res) => {
     try {
         const { name, description } = req.body;
 
-        const branch = await Branch.findById(req.params.id);
-        if (!branch) {
-            return res.status(404).json({
-                success: false,
-                message: 'Branch not found'
-            });
-        }
-
-        // Verify user is faculty of the institution
-        const institution = await Institution.findById(branch.institutionId);
-        if (!institution.facultyIds.includes(req.dbUser._id)) {
-            return res.status(403).json({
-                success: false,
-                message: 'You are not authorized to update this branch'
-            });
-        }
+        const branch = req.branch;
 
         if (name) branch.name = name;
         if (description !== undefined) branch.description = description;
@@ -238,25 +226,10 @@ router.put('/:id', authenticate, attachUser, requireFaculty, async (req, res) =>
     }
 });
 
-// Delete branch
-router.delete('/:id', authenticate, attachUser, requireFaculty, async (req, res) => {
+// Delete branch (Institute Admin only)
+router.delete('/:id', authenticate, attachUser, requireInstituteAdminOrSuperAdmin, requireBranchOwnership, async (req, res) => {
     try {
-        const branch = await Branch.findById(req.params.id);
-        if (!branch) {
-            return res.status(404).json({
-                success: false,
-                message: 'Branch not found'
-            });
-        }
-
-        // Verify user is faculty of the institution
-        const institution = await Institution.findById(branch.institutionId);
-        if (!institution.facultyIds.includes(req.dbUser._id)) {
-            return res.status(403).json({
-                success: false,
-                message: 'You are not authorized to delete this branch'
-            });
-        }
+        const branch = req.branch;
 
         // Delete from Neo4j
         await runNeo4jQuery(

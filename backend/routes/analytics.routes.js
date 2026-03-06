@@ -156,4 +156,70 @@ router.get('/faculty/:id', authenticate, attachUser, async (req, res) => {
     }
 });
 
+/**
+ * Get Platform-Wide Analytics (Admin only)
+ */
+router.get('/platform', authenticate, attachUser, async (req, res) => {
+    try {
+        // Only admins and super_admins
+        if (!['admin', 'super_admin'].includes(req.dbUser.role)) {
+            return res.status(403).json({ success: false, message: 'Access denied' });
+        }
+
+        const now = new Date();
+        const thirtyDaysAgo = new Date(now - 30 * 24 * 60 * 60 * 1000);
+
+        // User growth over last 30 days (by day)
+        const userGrowth = await User.aggregate([
+            { $match: { createdAt: { $gte: thirtyDaysAgo } } },
+            {
+                $group: {
+                    _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+                    count: { $sum: 1 }
+                }
+            },
+            { $sort: { _id: 1 } }
+        ]);
+
+        // Role distribution
+        const roleDistribution = await User.aggregate([
+            { $group: { _id: "$role", count: { $sum: 1 } } },
+            { $sort: { count: -1 } }
+        ]);
+
+        // Doubt trends (last 30 days)
+        const doubtTrend = await Doubt.aggregate([
+            { $match: { createdAt: { $gte: thirtyDaysAgo } } },
+            {
+                $group: {
+                    _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+                    total: { $sum: 1 },
+                    resolved: { $sum: { $cond: [{ $eq: ["$status", "resolved"] }, 1, 0] } }
+                }
+            },
+            { $sort: { _id: 1 } }
+        ]);
+
+        // Top institutions by student count
+        const Institution = (await import('../models/Institution.model.js')).default;
+        const topInstitutions = await Institution.find({ status: 'approved' })
+            .sort({ 'stats.totalStudents': -1 })
+            .limit(5)
+            .select('name stats')
+            .lean();
+
+        res.json({
+            success: true,
+            data: {
+                userGrowth,
+                roleDistribution,
+                doubtTrend,
+                topInstitutions
+            }
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
 export default router;

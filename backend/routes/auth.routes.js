@@ -13,6 +13,15 @@ router.post('/signup', async (req, res) => {
     try {
         const { firebaseUid, email, role, name } = req.body;
 
+        // Block self-registration as admin roles
+        const protectedRoles = ['admin', 'super_admin', 'institute_admin'];
+        if (protectedRoles.includes(role)) {
+            return res.status(403).json({
+                success: false,
+                message: 'Admin roles cannot be self-registered. Use an invitation link.'
+            });
+        }
+
         // Check if user already exists
         const existingUser = await User.findOne({ $or: [{ firebaseUid }, { email }] });
         if (existingUser) {

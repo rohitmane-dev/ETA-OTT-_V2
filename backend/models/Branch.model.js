@@ -25,6 +25,15 @@ const branchSchema = new mongoose.Schema({
         type: String,
         default: null
     },
+    facultyIds: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User'
+    }],
+    createdBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null
+    },
     enrolledStudents: [{
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User'
@@ -53,6 +62,7 @@ const branchSchema = new mongoose.Schema({
 
 // Indexes
 branchSchema.index({ institutionId: 1 });
+branchSchema.index({ institutionId: 1, name: 1 }, { unique: true });
 branchSchema.index({ name: 'text' });
 
 const Branch = mongoose.model('Branch', branchSchema);

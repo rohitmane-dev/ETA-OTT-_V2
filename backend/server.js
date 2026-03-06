@@ -30,6 +30,8 @@ import notificationRoutes from './routes/notification.routes.js';
 import quizRoutes from './routes/quiz.routes.js';
 import peerRoutes from './routes/peer.routes.js';
 import intelligenceRoutes from './routes/intelligence.routes.js';
+import adminRoutes from './routes/admin.routes.js';
+import instituteAdminRoutes from './routes/institute-admin.routes.js';
 
 // Import WebSocket service
 import { initializeWebSocket } from './services/websocket.service.js';
@@ -158,6 +160,8 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/quiz', quizRoutes);
 app.use('/api/peer', peerRoutes);
 app.use('/api/intelligence', intelligenceRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/institute-admin', instituteAdminRoutes);
 
 // Error handling middleware (must be last)
 app.use(errorHandler);
