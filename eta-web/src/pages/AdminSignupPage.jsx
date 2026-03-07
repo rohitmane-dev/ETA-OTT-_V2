@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Mail, Lock, User, ShieldCheck, Sparkles, GraduationCap } from 'lucide-react';
+import { Mail, Lock, User, ShieldCheck, Sparkles, GraduationCap, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import apiClient from '../api/axios.config';
 import toast from 'react-hot-toast';
 
 export default function AdminSignupPage() {
@@ -10,8 +11,30 @@ export default function AdminSignupPage() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
+    const [inviteValid, setInviteValid] = useState(null); // null=loading, true=valid, false=invalid
+    const [inviteData, setInviteData] = useState(null);
     const { signup } = useAuth();
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const inviteToken = searchParams.get('token');
+
+    useEffect(() => {
+        if (!inviteToken) {
+            setInviteValid(false);
+            return;
+        }
+        // Validate invite token
+        apiClient.get(`/admin/validate-invite/${inviteToken}`)
+            .then(res => {
+                setInviteValid(true);
+                setInviteData(res.data.data);
+                setName(res.data.data.name || '');
+                setEmail(res.data.data.email || '');
+            })
+            .catch(() => {
+                setInviteValid(false);
+            });
+    }, [inviteToken]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -23,7 +46,7 @@ export default function AdminSignupPage() {
 
         setLoading(true);
         try {
-            const user = await signup(email, password, 'admin', name);
+            const user = await signup(email, password, name, inviteData?.role || 'super_admin');
             if (user) {
                 toast.success('Admin account created successfully');
                 navigate('/admin/dashboard');
@@ -92,78 +115,88 @@ export default function AdminSignupPage() {
                     <div className="bg-card backdrop-blur-xl border border-border p-8 rounded-[2rem] shadow-2xl">
                         <div className="mb-8">
                             <h2 className="text-2xl font-black mb-2">Register Administrator</h2>
-                            <p className="text-muted-foreground text-sm">Create your internal high-privilege account</p>
-                        </div>
-
-                        <form onSubmit={handleSubmit} className="space-y-6">
-                            <div>
-                                <label className="block text-xs font-black uppercase tracking-widest text-muted-foreground mb-2 ml-1">Full Name</label>
-                                <div className="relative group">
-                                    <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground/50 group-focus-within:text-primary transition-colors" />
-                                    <input
-                                        type="text"
-                                        value={name}
-                                        onChange={(e) => setName(e.target.value)}
-                                        className="w-full bg-secondary/50 border border-border rounded-2xl py-4 pl-12 pr-4 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all placeholder:text-muted-foreground/30"
-                                        placeholder="Administrator Name"
-                                        required
-                                    />
-                                </div>
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-black uppercase tracking-widest text-muted-foreground mb-2 ml-1">Internal Email</label>
-                                <div className="relative group">
-                                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground/50 group-focus-within:text-primary transition-colors" />
-                                    <input
-                                        type="email"
-                                        value={email}
-                                        onChange={(e) => setEmail(e.target.value)}
-                                        className="w-full bg-secondary/50 border border-border rounded-2xl py-4 pl-12 pr-4 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all placeholder:text-muted-foreground/30"
-                                        placeholder="admin@eta.ai"
-                                        required
-                                    />
-                                </div>
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-black uppercase tracking-widest text-muted-foreground mb-2 ml-1">Access Key</label>
-                                <div className="relative group">
-                                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground/50 group-focus-within:text-primary transition-colors" />
-                                    <input
-                                        type="password"
-                                        value={password}
-                                        onChange={(e) => setPassword(e.target.value)}
-                                        className="w-full bg-secondary/50 border border-border rounded-2xl py-4 pl-12 pr-4 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all placeholder:text-muted-foreground/30"
-                                        placeholder="••••••••"
-                                        required
-                                    />
-                                </div>
-                            </div>
-
-                            <button
-                                type="submit"
-                                disabled={loading}
-                                className="w-full bg-primary hover:bg-primary/90 text-white font-black py-4 rounded-2xl transition-all shadow-lg shadow-primary/25 disabled:opacity-50 flex items-center justify-center gap-2 transform hover:scale-[1.02] active:scale-95"
-                            >
-                                {loading ? (
-                                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                                ) : (
-                                    <>
-                                        Authorize & Register
-                                    </>
-                                )}
-                            </button>
-                        </form>
-
-                        <div className="mt-8 pt-6 border-t border-border text-center">
-                            <p className="text-sm text-muted-foreground">
-                                Already registered?{' '}
-                                <Link to="/admin/login" className="text-primary hover:underline font-bold">
-                                    Sign In
-                                </Link>
+                            <p className="text-muted-foreground text-sm">
+                                {inviteData ? `Invited as ${inviteData.role?.replace('_', ' ')}` : 'Create your internal high-privilege account'}
                             </p>
                         </div>
+
+                        {inviteValid === false ? (
+                            <div className="text-center py-8">
+                                <AlertTriangle className="w-12 h-12 mx-auto mb-4 text-amber-500" />
+                                <h3 className="text-lg font-bold mb-2">Invitation Required</h3>
+                                <p className="text-sm text-muted-foreground mb-4">
+                                    Admin registration requires a valid invitation link.<br />Contact an existing administrator to get invited.
+                                </p>
+                                <Link to="/admin/login" className="text-primary hover:underline font-bold text-sm">Go to Login</Link>
+                            </div>
+                        ) : inviteValid === null ? (
+                            <div className="text-center py-8">
+                                <div className="w-8 h-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin mx-auto mb-4"></div>
+                                <p className="text-sm text-muted-foreground">Validating invitation...</p>
+                            </div>
+                        ) : (
+
+                            <form onSubmit={handleSubmit} className="space-y-6">
+                                <div>
+                                    <label className="block text-xs font-black uppercase tracking-widest text-muted-foreground mb-2 ml-1">Full Name</label>
+                                    <div className="relative group">
+                                        <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground/50 group-focus-within:text-primary transition-colors" />
+                                        <input
+                                            type="text"
+                                            value={name}
+                                            onChange={(e) => setName(e.target.value)}
+                                            className="w-full bg-secondary/50 border border-border rounded-2xl py-4 pl-12 pr-4 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all placeholder:text-muted-foreground/30"
+                                            placeholder="Administrator Name"
+                                            required
+                                        />
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-black uppercase tracking-widest text-muted-foreground mb-2 ml-1">Internal Email</label>
+                                    <div className="relative group">
+                                        <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground/50 group-focus-within:text-primary transition-colors" />
+                                        <input
+                                            type="email"
+                                            value={email}
+                                            onChange={(e) => setEmail(e.target.value)}
+                                            className="w-full bg-secondary/50 border border-border rounded-2xl py-4 pl-12 pr-4 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all placeholder:text-muted-foreground/30"
+                                            placeholder="admin@eta.ai"
+                                            required
+                                        />
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-black uppercase tracking-widest text-muted-foreground mb-2 ml-1">Access Key</label>
+                                    <div className="relative group">
+                                        <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground/50 group-focus-within:text-primary transition-colors" />
+                                        <input
+                                            type="password"
+                                            value={password}
+                                            onChange={(e) => setPassword(e.target.value)}
+                                            className="w-full bg-secondary/50 border border-border rounded-2xl py-4 pl-12 pr-4 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all placeholder:text-muted-foreground/30"
+                                            placeholder="••••••••"
+                                            required
+                                        />
+                                    </div>
+                                </div>
+
+                                <button
+                                    type="submit"
+                                    disabled={loading}
+                                    className="w-full bg-primary hover:bg-primary/90 text-white font-black py-4 rounded-2xl transition-all shadow-lg shadow-primary/25 disabled:opacity-50 flex items-center justify-center gap-2 transform hover:scale-[1.02] active:scale-95"
+                                >
+                                    {loading ? (
+                                        <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                    ) : (
+                                        <>
+                                            Authorize & Register
+                                        </>
+                                    )}
+                                </button>
+                            </form>
+                        )}
                     </div>
 
                     <div className="mt-12 flex items-center justify-center gap-6">

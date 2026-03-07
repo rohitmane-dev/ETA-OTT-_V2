@@ -24,13 +24,17 @@ export default function AdminLoginPage() {
         try {
             const user = await login(email, password);
 
-            if (user?.role !== 'admin') {
+            if (!['admin', 'super_admin', 'institute_admin'].includes(user?.role)) {
                 toast.error('Access Denied: This is not an admin account.');
                 localStorage.removeItem('token');
                 return;
             }
 
-            navigate('/admin/dashboard');
+            if (user.role === 'institute_admin') {
+                navigate('/institute-admin/dashboard');
+            } else {
+                navigate('/admin/dashboard');
+            }
         } catch (error) {
             console.error('Admin login failed:', error);
         } finally {

@@ -15,6 +15,7 @@ const FacultyDashboard = lazy(() => import('./pages/faculty/Dashboard'));
 const ManageInstitution = lazy(() => import('./pages/faculty/ManageInstitution'));
 const ManageCourseContent = lazy(() => import('./pages/faculty/ManageCourseContent'));
 const AdminDashboard = lazy(() => import('./pages/admin/Dashboard'));
+const InstituteAdminDashboard = lazy(() => import('./pages/institute-admin/Dashboard'));
 const BranchResources = lazy(() => import('./pages/student/BranchResources'));
 const CourseResources = lazy(() => import('./pages/student/CourseResources'));
 const AdminLoginPage = lazy(() => import('./pages/AdminLoginPage'));
@@ -35,39 +36,36 @@ function ProtectedRoute({ children, allowedRoles }) {
   return children;
 }
 
+// Helper to check admin roles
+const isSuperAdmin = (role) => ['admin', 'super_admin'].includes(role);
+const isInstituteAdmin = (role) => role === 'institute_admin';
+const isAdminRole = (role) => isSuperAdmin(role) || isInstituteAdmin(role);
+const isFacultyLike = (role) => ['faculty'].includes(role);
+
 // App Routes Component
 function AppRoutes() {
   const { user } = useAuth();
 
+  // Smart redirect for logged-in users
+  const getHomeRedirect = () => {
+    if (!user) return <LandingPage />;
+    if (isSuperAdmin(user.role)) return <Navigate to="/admin/dashboard" replace />;
+    if (isInstituteAdmin(user.role)) return <Navigate to="/institute-admin/dashboard" replace />;
+    if (isFacultyLike(user.role)) return <Navigate to="/faculty/dashboard" replace />;
+    return <Navigate to="/student/dashboard" replace />;
+  };
+
   return (
     <Routes>
       {/* Public Routes */}
-      <Route path="/" element={
-        user ? (
-          user.role === 'faculty' ? <Navigate to="/faculty/dashboard" replace /> :
-            user.role === 'admin' ? <AdminDashboard /> :
-              <Navigate to="/student/dashboard" replace />
-        ) : <LandingPage />
-      } />
-      <Route path="/login" element={
-        user ? (
-          user.role === 'faculty' ? <Navigate to="/faculty/dashboard" replace /> :
-            user.role === 'admin' ? <AdminDashboard /> :
-              <Navigate to="/student/dashboard" replace />
-        ) : <LoginPage />
-      } />
-      <Route path="/signup" element={
-        user ? (
-          user.role === 'faculty' ? <Navigate to="/faculty/dashboard" replace /> :
-            user.role === 'admin' ? <AdminDashboard /> :
-              <Navigate to="/student/dashboard" replace />
-        ) : <SignupPage />
-      } />
+      <Route path="/" element={getHomeRedirect()} />
+      <Route path="/login" element={user ? getHomeRedirect() : <LoginPage />} />
+      <Route path="/signup" element={user ? getHomeRedirect() : <SignupPage />} />
       <Route path="/admin/login" element={
-        user && user.role === 'admin' ? <Navigate to="/admin/dashboard" replace /> : <AdminLoginPage />
+        user && isAdminRole(user.role) ? <Navigate to="/admin/dashboard" replace /> : <AdminLoginPage />
       } />
       <Route path="/admin/signup" element={
-        user && user.role === 'admin' ? <Navigate to="/admin/dashboard" replace /> : <AdminSignupPage />
+        user && isAdminRole(user.role) ? <Navigate to="/admin/dashboard" replace /> : <AdminSignupPage />
       } />
 
       {/* Protected Routes - Dashboard */}
@@ -76,8 +74,29 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             {user?.role === 'student' && <Navigate to="/student/dashboard" replace />}
-            {user?.role === 'faculty' && <Navigate to="/faculty/dashboard" replace />}
-            {user?.role === 'admin' && <AdminDashboard />}
+            {isFacultyLike(user?.role) && <Navigate to="/faculty/dashboard" replace />}
+            {isSuperAdmin(user?.role) && <Navigate to="/admin/dashboard" replace />}
+            {isInstituteAdmin(user?.role) && <Navigate to="/institute-admin/dashboard" replace />}
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Admin Routes (Super Admin only) */}
+      <Route
+        path="/admin/dashboard"
+        element={
+          <ProtectedRoute allowedRoles={['admin', 'super_admin']}>
+            <AdminDashboard />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Institute Admin Routes */}
+      <Route
+        path="/institute-admin/dashboard"
+        element={
+          <ProtectedRoute allowedRoles={['institute_admin']}>
+            <InstituteAdminDashboard />
           </ProtectedRoute>
         }
       />
@@ -117,11 +136,11 @@ function AppRoutes() {
         }
       />
 
-      {/* Faculty Routes */}
+      {/* Faculty Routes (also accessible by institute_admin) */}
       <Route
         path="/faculty/dashboard"
         element={
-          <ProtectedRoute allowedRoles={['faculty']}>
+          <ProtectedRoute allowedRoles={['faculty', 'institute_admin']}>
             <FacultyDashboard />
           </ProtectedRoute>
         }
@@ -129,7 +148,7 @@ function AppRoutes() {
       <Route
         path="/faculty/institutions/:institutionId"
         element={
-          <ProtectedRoute allowedRoles={['faculty']}>
+          <ProtectedRoute allowedRoles={['faculty', 'institute_admin']}>
             <ManageInstitution />
           </ProtectedRoute>
         }
@@ -137,7 +156,7 @@ function AppRoutes() {
       <Route
         path="/faculty/courses/:courseId/content"
         element={
-          <ProtectedRoute allowedRoles={['faculty']}>
+          <ProtectedRoute allowedRoles={['faculty', 'institute_admin']}>
             <ManageCourseContent />
           </ProtectedRoute>
         }
@@ -145,7 +164,7 @@ function AppRoutes() {
       <Route
         path="/institutions"
         element={
-          <ProtectedRoute allowedRoles={['faculty']}>
+          <ProtectedRoute allowedRoles={['faculty', 'institute_admin']}>
             <div>Faculty Institutions Page</div>
           </ProtectedRoute>
         }
